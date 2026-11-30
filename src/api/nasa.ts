@@ -1,5 +1,5 @@
 import { stripHtml } from '../lib/html';
-import { fetchJson } from './http';
+import { AlmanacError, fetchJson } from './http';
 
 export interface Apod {
   date: string;
@@ -26,6 +26,10 @@ interface ApodResponse {
 }
 
 const BASE = 'https://science.nasa.gov/wp-json/wp/v2/apod-basic';
+const SOURCE = 'NASA APOD';
+
+// First APOD entry (apod.nasa.gov/apod/ap950616.html); earlier dates have no data.
+export const APOD_FIRST_DATE = '1995-06-16';
 
 function toApodId(date: string): string {
   return date.replace(/-/g, '').slice(2);
@@ -62,10 +66,29 @@ function toApod(response: ApodResponse): Apod {
   };
 }
 
-export function fetchApod(date: string, signal?: AbortSignal): Promise<Apod> {
-  return fetchJson<ApodResponse>(
+export async function fetchApod(
+  date: string,
+  signal?: AbortSignal,
+): Promise<Apod> {
+  // The endpoint takes YYMMDD ids, so a pre-1995 date would silently map onto
+  // a 2000s entry (1925-05-01 -> 250501 -> 2025-05-01).
+  if (date < APOD_FIRST_DATE) {
+    throw new AlmanacError(
+      SOURCE,
+      'not-found',
+      `No APOD before ${APOD_FIRST_DATE}`,
+    );
+  }
+
+  const response = await fetchJson<ApodResponse>(
     `${BASE}/${toApodId(date)}`,
-    'NASA APOD',
+    SOURCE,
     signal,
-  ).then(toApod);
+  );
+
+  if (response.date !== date) {
+    throw new AlmanacError(SOURCE, 'not-found', `No APOD for ${date}`);
+  }
+
+  return toApod(response);
 }

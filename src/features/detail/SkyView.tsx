@@ -18,7 +18,11 @@ export function SkyView() {
   const query = useApod(selectedDate);
 
   return (
-    <AsyncState query={query} loading={loading}>
+    <AsyncState
+      query={query}
+      loading={loading}
+      emptyMessage="No astronomy picture for this date. The archive starts on June 16, 1995."
+    >
       {(apod) => <SkyContent apod={apod} />}
     </AsyncState>
   );
